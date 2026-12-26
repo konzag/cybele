@@ -136,7 +136,8 @@
   /* ─── MONSTERS ─── */
   .monster {
     position: absolute;
-    font-size: clamp(52px, 10vw, 90px);
+    /* the height too: a phone turned sideways (arena at its 320 px floor) keeps 52 px, so a full wave fits apart */
+    font-size: clamp(52px, min(10vw, 12vh), 90px);
     cursor: pointer;
     line-height: 1;
     transition: transform .2s;
@@ -414,8 +415,12 @@ function spawnMonster(data, delay) {
 
 /* ─────────── PLACE ─────────── */
 // Monsters never land on top of each other (owner 16/11), so a small child can tap every one.
-// GAP leaves room for the float animation (14 px up) and the hover zoom between two monsters.
+// The gap leaves room for the float animation (14 px up) and the hover zoom between two monsters. A big monster
+// (desktop, tablet: 82-90 px) also tilts ±3°, which grows its box ~3 px up and down, so it gets 20 px; the small
+// ones keep 16, so a small phone does not run out of spots (acceptance CYB-17/20, 26/12).
 const GAP = 16;
+const BIG_GAP = 20;
+const gapFor = (h) => (h >= 80 ? BIG_GAP : GAP);
 const PLACE_TRIES = 200;
 
 function liveMonsters() {
@@ -425,7 +430,7 @@ function boxOf(el) {
   return { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
 }
 // How much a w×h box at (x, y) overlaps the other boxes, the gap included (0 = free spot).
-function clash(x, y, w, h, others, gap = GAP) {
+function clash(x, y, w, h, others, gap = gapFor(h)) {
   let area = 0;
   for (const o of others) {
     const dx = Math.min(x + w, o.x + o.w) - Math.max(x, o.x) + gap;
@@ -440,6 +445,7 @@ function clash(x, y, w, h, others, gap = GAP) {
 function pickSpot(arenaW, arenaH, w, h, others) {
   const maxX = Math.max(10, arenaW - w - 10);
   const maxY = Math.max(10, arenaH - h - 10);
+  const gap = gapFor(h);
   let best = null, bestArea = Infinity;
   const tryAt = (x, y, gap) => {
     const area = clash(x, y, w, h, others, gap);
@@ -448,11 +454,11 @@ function pickSpot(arenaW, arenaH, w, h, others) {
     return false;
   };
   for (let i = 0; i < PLACE_TRIES; i++) {
-    if (tryAt(10 + Math.random() * (maxX - 10), 10 + Math.random() * (maxY - 10), GAP)) return best;
+    if (tryAt(10 + Math.random() * (maxX - 10), 10 + Math.random() * (maxY - 10), gap)) return best;
   }
-  for (const gap of [GAP, 0]) {
+  for (const g of [gap, 0]) {
     for (let y = 10; y <= maxY; y += 8) {
-      for (let x = 10; x <= maxX; x += 8) if (tryAt(x, y, gap)) return best;
+      for (let x = 10; x <= maxX; x += 8) if (tryAt(x, y, g)) return best;
     }
   }
   return best || { x: 10, y: 10 };

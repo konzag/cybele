@@ -61,7 +61,12 @@ function expectedCount(seed: number) {
 
 // 360×640 (a small phone, arena 360 px high) is too full for the float room on every wave: there the game lets two
 // monsters touch but never overlap.
-for (const [width, height, float] of [[360, 800, FLOAT], [1280, 800, FLOAT], [360, 640, 0]] as const) {
+// 740×360 (a phone turned sideways, arena at its 320 px floor): the monster size follows the height too (52 px, not
+// 74 px from 10vw), so the full float room fits (acceptance CYB-21, 26/12: before, ~1 wave in 250 let two touch).
+// 1280×800 with the tilt too: a 90 px monster (~104 px wide) tilts ±3°, so its box grows ~3 px up and down; two
+// above each other need the 14 px float + ~6 px. The big monsters get a 20 px gap (acceptance CYB-17/20, 26/12).
+const TILT = 6;
+for (const [width, height, float] of [[360, 800, FLOAT], [1280, 800, FLOAT], [360, 640, 0], [740, 360, FLOAT], [1280, 800, FLOAT + TILT]] as const) {
   test(`${WAVES} seeded waves at ${width}×${height}: no monster on top of another (+${float} px), same wave size, all in the arena`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.clock.install();
@@ -79,25 +84,27 @@ for (const [width, height, float] of [[360, 800, FLOAT], [1280, 800, FLOAT], [36
 }
 
 /** Resizes the page and waits until it has seen the resize event, then runs the game's 150 ms settle timer. */
-async function resizeTo(page: Page, width: number) {
-  if (page.viewportSize()?.width === width) return;
+async function resizeTo(page: Page, width: number, height = 800) {
+  const now = page.viewportSize();
+  if (now?.width === width && now.height === height) return;
   const seen = page.evaluate(() => new Promise<void>((done) => addEventListener('resize', () => done(), { once: true })));
-  await page.setViewportSize({ width, height: 800 });
+  await page.setViewportSize({ width, height });
   await seen;
   await page.clock.runFor(500);
 }
 
-for (const [from, to] of [[1280, 360], [360, 1280]] as const) {
-  test(`resize ${from} -> ${to}: the monsters move apart again and stay in the arena`, async ({ page }) => {
-    await page.setViewportSize({ width: from, height: 800 });
+// [width, height]; the last pair is the phone turned sideways (acceptance CYB-21)
+for (const [from, to] of [[[1280, 800], [360, 800]], [[360, 800], [1280, 800]], [[360, 740], [740, 360]]] as const) {
+  test(`resize ${from.join('×')} -> ${to.join('×')}: the monsters move apart again and stay in the arena`, async ({ page }) => {
+    await page.setViewportSize({ width: from[0], height: from[1] });
     await page.clock.install();
     await page.goto(URL);
     await page.clock.runFor(1300);
     const bad: string[] = [];
     for (let seed = 1; seed <= 30; seed++) {
-      await resizeTo(page, from);
+      await resizeTo(page, ...from);
       const before = await seededWave(page, seed);
-      await resizeTo(page, to);
+      await resizeTo(page, ...to);
       const after = await layout(page);
       if (after.overlaps.length) bad.push(`seed ${seed}: overlap ${after.overlaps.join(' ')}`);
       if (after.outside) bad.push(`seed ${seed}: ${after.outside} outside the arena`);
