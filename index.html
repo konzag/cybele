@@ -136,7 +136,8 @@
   /* ─── MONSTERS ─── */
   .monster {
     position: absolute;
-    font-size: clamp(52px, 10vw, 90px);
+    /* the height too: a phone turned sideways (arena at its 320 px floor) keeps 52 px, so a full wave fits apart */
+    font-size: clamp(52px, min(10vw, 12vh), 90px);
     cursor: pointer;
     line-height: 1;
     transition: transform .2s;
