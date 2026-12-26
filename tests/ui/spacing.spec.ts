@@ -63,7 +63,10 @@ function expectedCount(seed: number) {
 // monsters touch but never overlap.
 // 740×360 (a phone turned sideways, arena at its 320 px floor): the monster size follows the height too (52 px, not
 // 74 px from 10vw), so the full float room fits (acceptance CYB-21, 26/12: before, ~1 wave in 250 let two touch).
-for (const [width, height, float] of [[360, 800, FLOAT], [1280, 800, FLOAT], [360, 640, 0], [740, 360, FLOAT]] as const) {
+// 1280×800 with the tilt too: a 90 px monster (~104 px wide) tilts ±3°, so its box grows ~3 px up and down; two
+// above each other need the 14 px float + ~6 px. The big monsters get a 20 px gap (acceptance CYB-17/20, 26/12).
+const TILT = 6;
+for (const [width, height, float] of [[360, 800, FLOAT], [1280, 800, FLOAT], [360, 640, 0], [740, 360, FLOAT], [1280, 800, FLOAT + TILT]] as const) {
   test(`${WAVES} seeded waves at ${width}×${height}: no monster on top of another (+${float} px), same wave size, all in the arena`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.clock.install();
